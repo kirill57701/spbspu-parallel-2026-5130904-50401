@@ -17,7 +17,7 @@ namespace petrov {
 
   struct Response {
     size_t calc_id;
-    long long time_ms;
+    double time_ms;
     double area;
   };
 
@@ -32,7 +32,6 @@ namespace petrov {
   bool startWorker(size_t seed, const Workers& others, Worker& worker);
   bool isRunning(const Worker& worker);
   bool acceptsRequests(const Worker& worker);
-  bool hasResponse(const Worker& worker, int wait_ms);
   void stopWorker(Worker& worker);
   void finishWorker(Worker& worker);
   void stopAllWorkers(Workers& workers);
