@@ -18,9 +18,11 @@ namespace {
   size_t countHits(const std::vector< petrov::Shape >& shapes, const petrov::Frame& frame,
       size_t tries, size_t seed)
   {
-    std::default_random_engine generator(seed);
-    std::uniform_real_distribution< double > random_x(frame.left, frame.right);
-    std::uniform_real_distribution< double > random_y(frame.bottom, frame.top);
+    std::mt19937_64 generator(seed);
+    std::uniform_real_distribution< double > random_x(
+        static_cast< double >(frame.left), static_cast< double >(frame.right));
+    std::uniform_real_distribution< double > random_y(
+        static_cast< double >(frame.bottom), static_cast< double >(frame.top));
     size_t hits = 0;
     for (size_t i = 0; i < tries; ++i) {
       const double x = random_x(generator);
@@ -55,7 +57,7 @@ double petrov::countArea(const std::vector< Shape >& shapes, size_t threads, siz
   for (size_t i = 0; i < results.size(); ++i) {
     hits += results[i].get();
   }
-  const double width = static_cast< double >(frame.right - frame.left);
-  const double height = static_cast< double >(frame.top - frame.bottom);
+  const double width = static_cast< double >(frame.right) - static_cast< double >(frame.left);
+  const double height = static_cast< double >(frame.top) - static_cast< double >(frame.bottom);
   return width * height * static_cast< double >(hits) / static_cast< double >(tries);
 }
