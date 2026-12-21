@@ -42,8 +42,12 @@ namespace {
 
 petrov::Frame petrov::getFrame(const Shape& shape)
 {
-  const long long half_width = roundUp(getHalfWidth(shape));
-  const long long half_height = roundUp(getHalfHeight(shape));
+  const long long radius = std::max(shape.radius_x, shape.radius_y);
+  const auto extent = [radius](double value) {
+    return value >= static_cast< double >(radius) ? radius : roundUp(value);
+  };
+  const long long half_width = extent(getHalfWidth(shape));
+  const long long half_height = extent(getHalfHeight(shape));
   Frame frame{0, 0, 0, 0};
   frame.left = shape.x - half_width;
   frame.bottom = shape.y - half_height;
