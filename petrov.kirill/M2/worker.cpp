@@ -6,7 +6,6 @@
 #include <exception>
 #include <vector>
 
-#include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -17,22 +16,6 @@
 namespace {
   const int no_fd = -1;
   const int error_exit_code = 1;
-  volatile std::sig_atomic_t stop_requested = 0;
-
-  void requestStop(int)
-  {
-    stop_requested = 1;
-  }
-
-  void setStopHandler()
-  {
-    struct sigaction action{};
-    action.sa_handler = requestStop;
-    action.sa_flags = SA_RESTART;
-    sigemptyset(&action.sa_mask);
-    sigaction(SIGUSR1, &action, nullptr);
-  }
-
   void closeFd(int& fd)
   {
     if (fd != no_fd) {
@@ -44,8 +27,8 @@ namespace {
   void workerLoop(int request_fd, int response_fd, size_t seed)
   {
     using Clock = std::chrono::steady_clock;
-    using Milliseconds = std::chrono::milliseconds;
-    while (stop_requested == 0) {
+    using Milliseconds = std::chrono::duration< double, std::milli >;
+    while (true) {
       petrov::Request request{};
       if (!petrov::readAll(request_fd, &request, sizeof(request))) {
         return;
@@ -57,7 +40,7 @@ namespace {
       const Clock::time_point start = Clock::now();
       const double area = petrov::countArea(shapes, request.threads, request.tries, seed);
       const Clock::time_point finish = Clock::now();
-      const long long time_ms = std::chrono::duration_cast< Milliseconds >(finish - start).count();
+      const double time_ms = Milliseconds(finish - start).count();
       const petrov::Response response{request.calc_id, time_ms, area};
       if (!petrov::writeAll(response_fd, &response, sizeof(response))) {
         return;
@@ -78,7 +61,6 @@ bool petrov::startWorker(size_t seed, const Workers& others, Worker& worker)
     close(requests[1]);
     return false;
   }
-  setStopHandler();
   const pid_t pid = fork();
   if (pid == -1) {
     close(requests[0]);
@@ -120,20 +102,9 @@ bool petrov::acceptsRequests(const Worker& worker)
   return worker.request_fd != no_fd;
 }
 
-bool petrov::hasResponse(const Worker& worker, int wait_ms)
-{
-  const nfds_t fd_count = 1;
-  pollfd waiting{};
-  waiting.fd = worker.response_fd;
-  waiting.events = POLLIN;
-  return poll(&waiting, fd_count, wait_ms) > 0;
-}
-
 void petrov::stopWorker(Worker& worker)
 {
-  if (isRunning(worker)) {
-    kill(worker.pid, SIGUSR1);
-  }
+  // Only the active job has been sent. EOF stops the worker after its reply.
   closeFd(worker.request_fd);
 }
 
@@ -141,7 +112,8 @@ void petrov::finishWorker(Worker& worker)
 {
   closeFd(worker.request_fd);
   closeFd(worker.response_fd);
-  waitpid(worker.pid, nullptr, 0);
+  while (waitpid(worker.pid, nullptr, 0) == -1 && errno == EINTR) {
+  }
 }
 
 void petrov::stopAllWorkers(Workers& workers)
